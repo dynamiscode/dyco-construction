@@ -107,3 +107,34 @@ gh attestation verify "oci://$image" --repo "$repository" --bundle-from-oci \
 
 Inspect `release.spdx.json` for the binary distribution and the SBOMs embedded
 in the image indexes. Deploy the verified digest set, not moving image tags.
+
+## Deploy a published release
+
+Run these commands from the repository checkout. Verify the published images
+and their digests first, as described above. Then export either
+`RELEASE_VERSION` or the exact digest references from `release.json`:
+
+```sh
+export RELEASE_VERSION=v0.1.0
+# Or use the verified digests from release.json instead of RELEASE_VERSION:
+# export BACKEND_IMAGE="$(jq -r '.images.backend' release.json)"
+# export FRONTEND_IMAGE="$(jq -r '.images.frontend' release.json)"
+# export EDGE_IMAGE="$(jq -r '.images.edge' release.json)"
+# export ASSISTANT_WORKER_IMAGE="$(jq -r '.images["assistant-worker"]' release.json)"
+
+export GO_UI_SERVICE_TOKEN="$(openssl rand -hex 32)"
+export PUBLIC_LIMIT_HMAC_SECRET="$(openssl rand -hex 32)"
+export ASSISTANT_WORKER_SERVICE_CREDENTIAL="$(openssl rand -hex 32)"
+export TEMPORAL_POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+export PUBLIC_ORIGIN=https://example.com
+export ASSISTANT_BACKEND_URL=http://go:8081
+
+docker compose -f compose.release.yaml up -d
+```
+
+`compose.release.yaml` starts every application service and the AI services
+without profiles. It uses only the published images and never builds locally.
+Temporal Server, `temporalio/admin-tools`, and PostgreSQL use the pinned
+third-party images declared in the file. The `deploy/ai/*` bootstrap and
+dynamic configuration scripts are bind-mounted from the repository checkout,
+so keep the checkout at the release source commit and available at runtime.
