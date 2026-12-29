@@ -13,6 +13,13 @@ test('deletion confirmation explains the fixed 90-day rule, pending state and st
   }
 })
 
+test('deletion dialog keeps substitution sequences in a conversation title literal', () => {
+  const title = "Plan $& $$ $` $'"
+  for (const locale of ['en', 'es']) {
+    expect(assistantDeletionDialogCopy(locale, title, false, false).body).toContain(`"${title}"`)
+  }
+})
+
 test('deletion dialog copy distinguishes inactive, active and already pending states', () => {
   const inactive = assistantDeletionDialogCopy('en', 'Plan', false, false)
   expect(inactive.body).toContain('"Plan"')

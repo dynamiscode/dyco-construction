@@ -39,8 +39,6 @@ services:
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:8080}
       PUBLIC_LIMIT_HMAC_SECRET: ${PUBLIC_LIMIT_HMAC_SECRET:?Set a unique PUBLIC_LIMIT_HMAC_SECRET for this environment}
       PUBLIC_LIMIT_STORAGE: ${PUBLIC_LIMIT_STORAGE:-memory}
-      NITRO_SSL_CERT: ${NITRO_SSL_CERT:-}
-      NITRO_SSL_KEY: ${NITRO_SSL_KEY:-}
     networks:
       - private-bff
       - edge-ui

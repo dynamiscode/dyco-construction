@@ -133,7 +133,11 @@ docker compose -f compose.release.yaml up -d
 ```
 
 `compose.release.yaml` starts every application service and the AI services
-without profiles. It uses only the published images and never builds locally.
+without profiles. With the HTTPS origin above, terminate TLS at an ingress
+that forwards to the bundled HTTP edge. Follow the
+[deployment instructions](../README.md#run-the-local-one-origin-topology)
+for first-owner setup and the Go-only egress override. The stack uses only
+published images and never builds locally.
 Temporal Server, `temporalio/admin-tools`, and PostgreSQL use the pinned
 third-party images declared in the file. The `deploy/ai/*` bootstrap and
 dynamic configuration scripts are bind-mounted from the repository checkout,
