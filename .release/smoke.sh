@@ -13,6 +13,11 @@ GO_UI_SERVICE_TOKEN=$(openssl rand -hex 32)
 export PUBLIC_LIMIT_HMAC_SECRET
 PUBLIC_LIMIT_HMAC_SECRET=$(openssl rand -hex 32)
 
+published=false
+if [[ $candidates != --build && -f "$root/compose.release.yaml" ]]; then
+    published=true
+fi
+
 flags=(-p "$project" --project-directory "$root" -f "$root/compose.yaml")
 compose() { docker compose "${flags[@]}" "$@"; }
 cleanup() {
@@ -38,7 +43,9 @@ if [[ $candidates != --build ]]; then
         "$candidates" >/dev/null
     if jq -e 'has("assistant-worker")' "$candidates" >/dev/null; then
         ai=true
-        flags+=(--profile ai -f "$root/compose.ai.yaml")
+        if [[ $published == false ]]; then
+            flags+=(--profile ai -f "$root/compose.ai.yaml")
+        fi
         export AI_ACTIVATION_VERIFIED=false
         export ASSISTANT_WORKER_IMAGE ASSISTANT_WORKER_SERVICE_CREDENTIAL TEMPORAL_POSTGRES_PASSWORD
         ASSISTANT_WORKER_IMAGE=$(jq -r '."assistant-worker"' "$candidates")
@@ -50,15 +57,30 @@ if [[ $candidates != --build ]]; then
             export ASSISTANT_BACKEND_URL=http://app:8080
         fi
     fi
-    flags+=(-f "$work/override.json")
+    if [[ $published == true ]]; then
+        flags=(-p "$project" --project-directory "$root" -f "$root/compose.release.yaml")
+        export BACKEND_IMAGE FRONTEND_IMAGE EDGE_IMAGE
+        BACKEND_IMAGE=$(jq -r .backend "$candidates")
+        FRONTEND_IMAGE=$(jq -r .frontend "$candidates")
+        EDGE_IMAGE=$(jq -r .edge "$candidates")
+    else
+        flags+=(-f "$work/override.json")
+    fi
 fi
 
 if [[ -f capabilities/manifest.json ]]; then
     if [[ $candidates == --build ]]; then
         compose up --build --wait --wait-timeout 180
     else
-        jq '{services:{go:{image:.backend}, frontend:{image:.frontend}, edge:{image:.edge}}}' "$candidates" > "$work/override.json"
+        if [[ $published == false ]]; then
+            jq '{services:{go:{image:.backend}, frontend:{image:.frontend}, edge:{image:.edge}}}' "$candidates" > "$work/override.json"
+        fi
         compose up --no-build --pull always --wait --wait-timeout 240
+    fi
+    if [[ $published == true ]]; then
+        [[ $(docker inspect --format '{{.Config.Image}}' "$(compose ps -q go)") == "$BACKEND_IMAGE" ]]
+        [[ $(docker inspect --format '{{.Config.Image}}' "$(compose ps -q frontend)") == "$FRONTEND_IMAGE" ]]
+        [[ $(docker inspect --format '{{.Config.Image}}' "$(compose ps -q edge)") == "$EDGE_IMAGE" ]]
     fi
     curl --silent --show-error --fail --max-time 5 "$PUBLIC_ORIGIN/healthz" >/dev/null
     curl --silent --show-error --fail --max-time 5 "$PUBLIC_ORIGIN/" > "$work/home"

@@ -21,15 +21,27 @@ limits. It rejects `/_internal/ui/v1`; Go and frontend ports are not published.
 Compose passes `GO_UI_SERVICE_TOKEN` to Go for validation and frontend for
 authorization. Only frontend receives `GO_UI_API_URL`, `PUBLIC_ORIGIN`, and
 `PUBLIC_LIMIT_HMAC_SECRET`. Use unique random values for every environment.
-Plain public HTTP is accepted by default; for optional frontend-direct HTTPS,
-mount a certificate and key and set `NITRO_SSL_CERT` and `NITRO_SSL_KEY` to
-their paths with an HTTPS `PUBLIC_ORIGIN`. Limiter storage defaults to bounded
-memory for one frontend instance; multi-instance PostgreSQL deployments set
-`PUBLIC_LIMIT_STORAGE=database`.
+Limiter storage defaults to bounded memory for one frontend instance;
+multi-instance PostgreSQL deployments set `PUBLIC_LIMIT_STORAGE=database`.
 
 Put Go's existing database, storage, authentication, and worker variables in
 optional `.env.go` or set `GO_ENV_FILE` to another environment file. Compose
-passes that file only to Go. Do not put `GO_UI_SERVICE_TOKEN` in it.
+passes that file only to Go. Do not put `GO_UI_SERVICE_TOKEN` in it. Go uses
+SQLite by default. For external PostgreSQL, set `DATABASE_DRIVER=postgres`
+and `DATABASE_URL` in the Go env file and add the Go-only egress override:
+
+```sh
+docker compose -f compose.yaml -f compose.egress.yaml up --build -d
+```
+
+Use the same override with `-f compose.release.yaml` for published images.
+It adds an outbound network for Go without publishing any Go port. Use it
+when Go must reach external services.
+
+Before exposing a new instance, set `BOOTSTRAP_SETUP_TOKEN` in the Go env
+file to a unique secret generated with `openssl rand -hex 32`. Restrict
+access to `/setup` until you finish creating the first owner. For remote
+setup, use HTTPS and enter the token at `/setup`.
 
 Compose checks Go database readiness, frontend HTTP readiness, then edge
 readiness before routing traffic. Go readiness is bounded by
@@ -45,11 +57,14 @@ For deployment, build the service images with `Dockerfile.backend`,
 public application entry and reaches Go only over the private network; Go must
 never be published directly. Edge only forwards to the frontend and rejects
 `/_internal/ui/v1`. Set `PUBLIC_ORIGIN` to the exact public origin and
-`HTTP_SECURE=true` on Go. Plain public HTTP is the default accepted exposure;
-optional HTTPS can terminate directly in the frontend through mounted
-certificate/key paths and `NITRO_SSL_CERT`/`NITRO_SSL_KEY`, without a separate
-TLS proxy. Never publish Go or frontend ports directly unless serving the
-frontend as the deliberate public entry with its TLS configuration.
+`HTTP_SECURE=true` on Go. For public deployment, terminate TLS at an HTTPS
+ingress that forwards to the bundled edge over HTTP and preserves the public
+Host header. The bundled edge and frontend readiness probe require HTTP to
+Nitro; the bundled Compose files do not pass `NITRO_SSL_CERT` or
+`NITRO_SSL_KEY`. Direct Nitro TLS is only for a custom deployment without the
+bundled edge and with an HTTPS readiness probe. Mount the certificate and key
+there, set those variables and the exact HTTPS `PUBLIC_ORIGIN`, and keep Go
+private.
 Inject unique `GO_UI_SERVICE_TOKEN` and `PUBLIC_LIMIT_HMAC_SECRET` values at
 runtime; both are server-only and must not be baked into either image or
 browser assets.

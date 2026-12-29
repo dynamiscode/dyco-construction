@@ -473,7 +473,7 @@ function AssistantConversationsContent({ workspaceId }: { workspaceId: number })
          const title = conversation.title || labels.newConversation
          return (
            <Checkbox
-             aria-label={labels.selectRow.replace('{name}', title)}
+             aria-label={labels.selectRow.replace('{name}', () => title)}
              checked={Boolean(selectedIds[conversation.id])}
              onChange={(event) => {
                const checked = event.target.checked

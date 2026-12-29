@@ -2029,7 +2029,7 @@ export function AssistantPanel({
           </>
         ) : null}
         <p className="break-words text-sm font-medium">
-          {labels.modeActivationNamed.replace('{title}', view?.conversation.title || labels.untitledConversation)}
+          {labels.modeActivationNamed.replace('{title}', () => view?.conversation.title || labels.untitledConversation)}
         </p>
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" className="min-h-11" onClick={() => setConfirmUnrestrictedOpen(false)}>
