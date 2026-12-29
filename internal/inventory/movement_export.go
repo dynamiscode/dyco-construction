@@ -192,16 +192,29 @@ func exportedAllocationLot(sections map[string]any, a allocationExport) bool {
 		if lot.ID != a.LotID || lot.EntryID != a.EntryID || lot.RecordedOrder != a.RecordedOrder {
 			continue
 		}
-		for _, revision := range revisions {
-			if revision.LotID != lot.ID || revision.UnitCostMinor != a.UnitCostMinor || revision.Currency != a.Currency || revision.AcquiredOn > a.EffectiveOn {
+		var effective *costLotRevisionExport
+		for i := range revisions {
+			revision := &revisions[i]
+			if revision.LotID != lot.ID || (effective != nil && revision.Revision <= effective.Revision) {
 				continue
 			}
-			for _, source := range sources {
-				if source.LotID == lot.ID && source.Revision == revision.Revision && source.MovementID == a.SourceMovementID {
-					return true
-				}
+			startsOn := revision.EffectiveOn
+			if revision.Revision == 1 {
+				startsOn = revision.AcquiredOn
+			}
+			if startsOn <= a.EffectiveOn {
+				effective = revision
 			}
 		}
+		if effective == nil || effective.AcquiredOn > a.EffectiveOn || effective.UnitCostMinor != a.UnitCostMinor || effective.Currency != a.Currency {
+			return false
+		}
+		for _, source := range sources {
+			if source.LotID == lot.ID && source.Revision == effective.Revision && source.MovementID == a.SourceMovementID {
+				return true
+			}
+		}
+		return false
 	}
 	return false
 }
